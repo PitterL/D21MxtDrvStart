@@ -1,0 +1,14 @@
+/*
+ * app.h
+ *
+ * Created: 2025/7/7 17:44:30
+ *  Author: A41450
+ */ 
+
+
+#ifndef APP_H_
+#define APP_H_
+
+void app_init(void);
+
+#endif /* APP_H_ */

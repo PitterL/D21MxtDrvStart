@@ -1,0 +1,73 @@
+/*
+ * mcu_interface.h
+ *
+ * Created: 06/09/2019 10:50:05
+ *  Author: A18425
+ */ 
+
+#ifndef __MCU_INTERFACE_H
+#define __MCU_INTERFACE_H
+
+#include <util/types.h>
+
+/*************************************************************************************
+ ***********************************Modify Note***************************************
+ You need to add or modify the system head file according to your MCU and compiler
+ *************************************************************************************/
+typedef bool completion_t;
+#define INIT_COMPLETION(_x) ((_x) = false)
+#define COMPLETE(_x) ((_x) = true)
+#define IS_COMPLETED(_x) (true == (_x))
+#define NOT_COMPLETED(_x) (false == (_x))
+
+// timer used to wait for completion and delay
+void msleep(uint32_t timeout);
+int8_t mxt_wait_for_completion(completion_t *completion, uint16_t timeout_ms);
+int8_t mxt_wait_for_chg_active(uint16_t timeout_ms);
+
+// irq handler 
+#ifdef CONFIG_MXT_IRQ
+#define IRQF_TRIGGER_NONE	    0x00
+#define IRQF_TRIGGER_RISING	    0x01
+#define IRQF_TRIGGER_FALLING	0x02
+#define IRQF_TRIGGER_LOW	    0x08
+u8 irq_get_trigger_type(u8 irq);
+
+typedef void (*ext_irq_cb_t)(void);
+void register_mxt_irq(unsigned int *irq, ext_irq_cb_t mxt_interrupt);
+
+void enable_irq(unsigned int irq);
+void disable_irq(unsigned int irq);
+#endif
+
+#ifdef CONFIG_MXT_CFG_UPGRADE
+const u8 *get_file_device_info(void);
+uint32_t get_file_block_info_crc(void);
+const u8 *get_file_cfg_data(void);
+u16 get_file_cfg_length(void);
+uint32_t get_file_cfg_crc(void);
+#endif
+
+#ifdef CONFIG_MXT_BOOT
+uint8_t client_app_addr(void /*client_controller_t*/ *client);
+int8_t mxt_bootloader_read(void /*client_controller_t*/ *client, u8 i2c_addr, u8 *val, uint8_t count);
+int8_t mxt_bootloader_write(void /*client_controller_t*/ *client, u8 i2c_addr, const u8 * const val, uint8_t count);
+#endif
+
+ssint_t __mxt_write_reg(void /*host_controller_t*/ *client, u16 reg, u16 len,
+	const void *val);
+
+ssint_t __mxt_read_reg(void /*host_controller_t*/ *client, u16 reg, u16 len,
+    void *val);
+
+typedef ssint_t (*cb_client_func_data_send)(uint8_t *data, uint8_t len);
+
+int8_t client_intf_init(void /*bus_interface_t*/* intf, cb_client_func_data_send cb_send);
+void client_intf_deinit(void);
+void client_intf_process(void);
+void client_intf_listener(/* i2c_msg_t*/void *msg);
+int8_t client_intf_send(cb_client_func_data_send cb_send, uint16_t frame);
+bool client_chg_active(void);
+void client_reset_set(bool assert);
+
+#endif /*__MCU_INTERFACE_H*/
