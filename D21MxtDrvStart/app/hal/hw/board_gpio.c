@@ -12,11 +12,23 @@ typedef struct {
 
 static port_pin_t g_board_ports_list[NUM_FUNCTION_GPIOS] = {
 
+    // GP_RST_LO
+    { .port = GPIO_PORTB, .pin = 13, .dir = GPIO_DIRECTION_OUT, .level = false },    
+
     // GP_CHG
     { .port = GPIO_PORTB, .pin = 14, .dir = GPIO_DIRECTION_IN, .level = true },
 
+    // GP_SHIFT: Extension board Shift controller, High enabled
+    { .port = GPIO_PORTB, .pin = 12, .dir = GPIO_DIRECTION_OUT, .level = true },
+
+    // GP_3V3_EN: VDD 3v3
+    { .port = GPIO_PORTA, .pin = 8, .dir = GPIO_DIRECTION_OUT, .level = true },
+
+    // GP_5V_EN: VDD 5v charge pumper
+    { .port = GPIO_PORTB, .pin = 0, .dir = GPIO_DIRECTION_OUT, .level = true },
+    
     // GP_RST
-    { .port = GPIO_PORTB, .pin = 13, .dir = GPIO_DIRECTION_OUT, .level = false },
+    { .port = GPIO_PORTB, .pin = 13, .dir = GPIO_DIRECTION_OUT, .level = true },
 
     // FN_SDA
     { .port = GPIO_PORTA, .pin = 16, .dir = GPIO_DIRECTION_IN, .level = false },

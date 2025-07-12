@@ -781,6 +781,11 @@ static ssint mxt_read_and_process_messages(struct mxt_data *data, u8 count)
 		ret = mxt_proc_message(data, data->msg_buf);
 		if (ret == 1) {
 			num_valid++;
+		} else {
+			dev_dbg("Get: Invalid messages received(%d-%d):\n", count, i);
+			print_hex_dump(DEBUG_DBG, "<MXT> msg:", 0, data->T5_msg_size - 1, 0,
+				data->msg_buf, data->T5_msg_size - 1, false);
+			break;
 		}
 	}
 
@@ -800,7 +805,7 @@ static void mxt_process_messages_t44_t144(struct mxt_data *data)
 	if (ret) {
 		dev_err("Failed to read T44 or T144 (%d)\n", ret);
 
-#ifdef CONFIG_MXT_HA_SEQNUM		
+#ifdef CONFIG_MXT_HA_SEQNUM
 		// read error, try to resync
 		if (data->crc_enabled) {
 			// Recovery requires RETRIGEN bit to be enabled in config
@@ -903,6 +908,19 @@ update_count:
 }
 #endif
 
+void mxt_process_messages_auto(struct mxt_data *data)
+{
+	if (false) { 
+#ifdef CONFIG_MXT_MSG_COUNT
+	} else if (data->msg_cnt_info.address) {
+	    return mxt_process_messages_t44_t144(data);
+#else
+	} else {
+	    return mxt_process_messages(data);
+#endif
+	}
+}
+
 void mxt_interrupt(void)
 {
 	struct mxt_data *data = &g_mxt_data;
@@ -917,15 +935,7 @@ void mxt_interrupt(void)
 	}
 #endif
 
-	if (false) { 
-#ifdef CONFIG_MXT_MSG_COUNT
-	} else if (data->msg_cnt_info.address) {
-	    return mxt_process_messages_t44_t144(data);
-#else
-	} else {
-	    return mxt_process_messages(data);
-#endif
-	}
+	mxt_process_messages_auto(data);
 }
 
 static void mxt_calc_crc24(u32 *crc, u8 firstbyte, u8 secondbyte)
@@ -1294,7 +1304,9 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	u32 file_cfg_crc = get_file_cfg_crc();
 	const u8 *file_device_info = get_file_device_info();
 
-	// compare the maxtouch information
+	dev_info("Config updated size %d\n", data->cfg_length);
+
+	/* Check ID information */ 
 	buffer = (u8 *)(&data->info);
 	for ( i = 0; i < MXT_OBJECT_START; i++) {
 		// the maxtouch information mismatch, return error type 5
@@ -1305,14 +1317,11 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 		    return error;
 		}
 	}
-		
-	// FIXME: the Report All command can't get out the config crc not
+	
+	/* Report All to get current config CRC */
 	mxt_update_crc(data, MXT_COMMAND_REPORTALL, 1);
 
-	//Clear messages after update in cases /CHG low
-	error = mxt_process_messages_until_invalid(data);
-	if (error)
-	    dev_dbg("Unable to read CRC\n");
+	mxt_process_messages_until_invalid(data);
 
      /* if config version and checksum match, skip upgrade, return*/
     if (data->config_crc.value == file_cfg_crc) {
@@ -1325,7 +1334,7 @@ static ssint mxt_update_cfg(struct mxt_data *data)
     crc_ctrl.data_end = false;
 	
 	/* Stop T70 Dynamic Configuration before calculation of CRC */
-	mxt_update_crc(data, MXT_COMMAND_BACKUPNV, MXT_BACKUP_W_STOP);   
+	mxt_update_crc(data, MXT_COMMAND_BACKUPNV, MXT_BACKUP_W_STOP);
 
     /* write config to ram and calculate the checksum */
     for ( i = 0; i < data->cfg_length; ) {
@@ -1392,11 +1401,16 @@ static ssint mxt_update_cfg(struct mxt_data *data)
     msleep(200);	//Allow 200ms before issuing reset
 	
     ret = __mxt_reset(data, F_RST_ANY);
-
-	if (ret)
+	if (ret) {
+		dev_err("Reset failed, ret=%d\n", error);
 		return ret;
+	}
 
-	dev_info("Config successfully updated\n");
+	if (data->config_crc.value == file_cfg_crc) {
+		dev_info("Config successfully updated\n");
+	} else {
+		dev_err("Config updated failed file crc %lX, config crc %lX\n", file_cfg_crc, data->config_crc);
+	}
 
 #ifdef CONFIG_OBJECT_T7
 	/* T7 config may have changed */
@@ -1404,8 +1418,10 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 #endif
 #ifdef CONFIG_MXT_IRQ
 	ret = mxt_check_retrigen(data);
-	if (ret)
-	    return ret;
+	if (ret) {
+		dev_err("Check Retrigen failed, ret=%d\n", error);
+		return ret;
+	}
 #endif
 	return ret;
 }
@@ -2111,6 +2127,12 @@ ssint mxt_initialize(void/*client_controller_t*/ *client)
 	INIT_COMPLETION(data->chg_completion);
 	INIT_COMPLETION(data->reset_completion);
 	INIT_COMPLETION(data->crc_completion);
+#ifndef CONFIG_MXT_IRQ
+	COMP_SET_POLL(data->chg_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
+	COMP_SET_POLL(data->reset_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
+	COMP_SET_POLL(data->crc_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
+#endif
+
 #ifdef CONFIG_MXT_HA_SEQNUM
     data->msg_num.txseq_num = 0x00; //Initialize the TX seq_num
     data->crc_enabled = true;	//Initialize as true to read information block 

@@ -53,7 +53,7 @@ static int32_t i2c_m_sync_read(struct io_descriptor *io, uint8_t *buf, const uin
 	msg.flags  = I2C_M_STOP | I2C_M_RD;
 	msg.buffer = buf;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret) {
 		return ret;
@@ -76,7 +76,7 @@ static int32_t i2c_m_sync_write(struct io_descriptor *io, const uint8_t *buf, co
 	msg.flags  = I2C_M_STOP;
 	msg.buffer = (uint8_t *)buf;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret) {
 		return ret;
@@ -169,7 +169,7 @@ int32_t i2c_m_sync_cmd_write(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *
 	msg.flags  = 0;
 	msg.buffer = &reg;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret != 0) {
 		/* error occurred */
@@ -180,7 +180,7 @@ int32_t i2c_m_sync_cmd_write(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *
 	msg.buffer = buffer;
 	msg.len    = length;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret != 0) {
 		/* error occurred */
@@ -203,7 +203,7 @@ int32_t i2c_m_sync_cmd_read(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *b
 	msg.flags  = 0;
 	msg.buffer = &reg;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret != 0) {
 		/* error occurred */
@@ -214,7 +214,7 @@ int32_t i2c_m_sync_cmd_read(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *b
 	msg.buffer = buffer;
 	msg.len    = length;
 
-	ret = _i2c_m_sync_transfer(&i2c->device, &msg);
+	ret = _i2c_m_sync_transfer(&i2c->device, &msg, 1);
 
 	if (ret != 0) {
 		/* error occurred */
@@ -227,9 +227,9 @@ int32_t i2c_m_sync_cmd_read(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *b
 /**
  * \brief Sync version of i2c transfer command
  */
-int32_t i2c_m_sync_transfer(struct i2c_m_sync_desc *const i2c, struct _i2c_m_msg *msg)
+int32_t i2c_m_sync_transfer(struct i2c_m_sync_desc *const i2c, struct _i2c_m_msg *msg, uint8_t count)
 {
-	return _i2c_m_sync_transfer(&i2c->device, msg);
+	return _i2c_m_sync_transfer(&i2c->device, msg, count);
 }
 
 /**

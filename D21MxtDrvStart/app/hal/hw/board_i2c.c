@@ -85,19 +85,16 @@ int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
     }
 
     i2c_m_sync_enable(ihc->hw);
+    
+    // Set slave addr
+    msg->addr = ihc->addr;
 
-    for ( i = 0; i < count; i++ ) {
-        // Set slave addr
-        msg[i].addr = ihc->addr;
-
-        // Transfer data package
-        result = i2c_m_sync_transfer(ihc->hw, (struct _i2c_m_msg *)&msg[i]);
-        if (0 != result) {
-            DBG_INFO(ERROR_HW, "<IIC> I2C Failed (addr %02X, count %d, result %d)\r",  msg[i].addr, count, result);
-            break;
-        } else {
-            DBG(DEBUG_HW, "<IIC> I2C Transfer %d (addr %02X, flag %02X) result %d:\r\n", msg[i].buf, msg[i].len, "%02X ", i, msg[i].addr, msg[i].flag, result);
-        }
+    // Transfer data package
+    result = i2c_m_sync_transfer(ihc->hw, (struct _i2c_m_msg *)msg, count);
+    if (0 != result) {
+        DBG_INFO(ERROR_HW, "<IIC> I2C Failed (addr %02X, count %d, result %d)\r",  msg->addr, count, result);
+    } else {
+        DBG(DEBUG_HW, "<IIC> I2C Transfer %d (addr %02X, flag %02X) result %d:\r\n", msg->buf, msg->len, "%02X ", i, msg->addr, msg->flag, result);
     }
 
     i2c_m_sync_disable(ihc->hw);

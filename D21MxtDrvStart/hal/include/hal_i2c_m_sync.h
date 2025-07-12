@@ -199,7 +199,7 @@ int32_t i2c_m_sync_cmd_read(struct i2c_m_sync_desc *i2c, uint8_t reg, uint8_t *b
  * \retval 0 Operation completed successfully
  * \retval <0 Operation failed
  */
-int32_t i2c_m_sync_transfer(struct i2c_m_sync_desc *const i2c, struct _i2c_m_msg *msg);
+int32_t i2c_m_sync_transfer(struct i2c_m_sync_desc *const i2c, struct _i2c_m_msg *msg, uint8_t count);
 
 /**
  * \brief Sync version of send stop condition on the i2c bus

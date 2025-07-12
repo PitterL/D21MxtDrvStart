@@ -37,7 +37,7 @@
 //#define CONFIG_MXT_SELFTEST
 #define CONFIG_MXT_CFG_UPGRADE      // used for upgrade config
 #define CONFIG_MXT_BOOT  // used for quit bootloader after power up
-#define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
+//#define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
 
 #if defined(CONFIG_OBJECT_T44) || defined(OBJECT_T144) 
 #define CONFIG_MXT_MSG_COUNT

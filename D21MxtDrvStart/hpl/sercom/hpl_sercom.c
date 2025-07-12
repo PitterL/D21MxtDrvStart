@@ -1458,12 +1458,12 @@ inline static int32_t _sercom_i2c_sync_wait_bus(struct _i2c_m_sync_device *const
  *
  * \param[in] i2c_dev The pointer to i2c device
  */
-static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2c_dev)
+static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg)
 {
 	void *             hw    = i2c_dev->hw;
-	struct _i2c_m_msg *msg   = &i2c_dev->service.msg;
+	// struct _i2c_m_msg *msg   = &i2c_dev->service.msg;
 	int                sclsm = hri_sercomi2cm_get_CTRLA_SCLSM_bit(hw);
-	uint32_t           flags;
+	//uint32_t           flags;
 
 	ASSERT(i2c_dev);
 
@@ -1488,8 +1488,10 @@ static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2
 		                                  | (hri_sercomi2cm_read_ADDR_reg(hw) & SERCOM_I2CM_ADDR_HS));
 	}
 
-	_sercom_i2c_sync_wait_bus(i2c_dev, &flags);
-	return _sercom_i2c_sync_analyse_flags(hw, flags, msg);
+	return I2C_OK;
+
+	// return _sercom_i2c_sync_wait_bus(i2c_dev, &flags);
+	// return _sercom_i2c_sync_analyse_flags(hw, flags, msg);
 }
 
 /**
@@ -1497,51 +1499,51 @@ static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2
  *
  * \param[in] i2c_dev The pointer to i2c device
  * \param[in] msg The pointer to i2c message
- *
+ * \param[in] count The message count
  * \return Transfer status.
  * \retval 0 Transfer success
  * \retval <0 Transfer fail or partial fail, return the error code
  */
-int32_t _i2c_m_sync_transfer(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg)
+int32_t _i2c_m_sync_transfer(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg, uint8_t count)
 {
 	uint32_t flags;
-	int      ret;
+	int      ret = I2C_OK;
 	void *   hw = i2c_dev->hw;
+	uint16_t addr;
+	uint8_t i;
 
 	ASSERT(i2c_dev);
 	ASSERT(i2c_dev->hw);
 	ASSERT(msg);
 
-	if (i2c_dev->service.msg.flags & I2C_M_BUSY) {
-		return I2C_ERR_BUSY;
-	}
-
-	msg->flags |= I2C_M_BUSY;
-	i2c_dev->service.msg = *msg;
 	hri_sercomi2cm_set_CTRLB_SMEN_bit(hw);
 
-	ret = _sercom_i2c_sync_send_address(i2c_dev);
-
-	if (ret) {
-		i2c_dev->service.msg.flags &= ~I2C_M_BUSY;
-
-		return ret;
-	}
-
-	while (i2c_dev->service.msg.flags & I2C_M_BUSY) {
-		ret = _sercom_i2c_sync_wait_bus(i2c_dev, &flags);
-
-		if (ret) {
-			if (msg->flags & I2C_M_STOP) {
-				_sercom_i2c_send_stop(hw);
+	addr = msg[0].addr;
+	for (i = 0; i < count; i++ ) {
+		msg[i].flags |= I2C_M_BUSY;
+		if ( i == 0 || (i > 0 && ((msg[i - 1].flags & I2C_M_RD) != (msg[i].flags & I2C_M_RD)))) {
+			msg[i].addr = addr;
+			ret = _sercom_i2c_sync_send_address(i2c_dev, &msg[i]);
+			if (ret) {
+				break;
+			}
+		}
+		
+		do {
+			ret = _sercom_i2c_sync_wait_bus(i2c_dev, &flags);
+			if (ret) {
+				if (msg[i].flags & I2C_M_STOP) {
+					_sercom_i2c_send_stop(hw);
+				}
+				break;
 			}
 
-			i2c_dev->service.msg.flags &= ~I2C_M_BUSY;
+			ret = _sercom_i2c_sync_analyse_flags(hw, flags, &msg[i]);
+		} while (msg[i].flags & I2C_M_BUSY);
 
-			return ret;
+		if (ret != I2C_OK) {
+			break;
 		}
-
-		ret = _sercom_i2c_sync_analyse_flags(hw, flags, &i2c_dev->service.msg);
 	}
 
 	return ret;

@@ -14,15 +14,27 @@
  ***********************************Modify Note***************************************
  You need to add or modify the system head file according to your MCU and compiler
  *************************************************************************************/
-typedef bool completion_t;
-#define INIT_COMPLETION(_x) ((_x) = false)
-#define COMPLETE(_x) ((_x) = true)
-#define IS_COMPLETED(_x) (true == (_x))
-#define NOT_COMPLETED(_x) (false == (_x))
+typedef void (*fn_compelete_poll_t)(void *);
+typedef void *complete_param_t;
+
+typedef struct {
+    bool completion;
+    fn_compelete_poll_t poll;
+    complete_param_t param;
+} completion_t;
+
+#define COMP(_x)   ((_x).completion)
+#define INIT_COMPLETION(_x) (COMP(_x) = false)
+#define COMPLETE(_x) (COMP(_x) = true)
+#define IS_COMPLETED(_x) (true == COMP(_x))
+#define NOT_COMPLETED(_x) (false == COMP(_x))
+
+#define COMP_SET_POLL(_x, _fn, _pa) {(_x).poll = (_fn); (_x).param = (_pa);}
+#define COMP_EXECUTE_POLL(_x) ((_x).poll ? (_x).poll((_x).param): NULL)
 
 // timer used to wait for completion and delay
 void msleep(uint32_t timeout);
-int8_t mxt_wait_for_completion(completion_t *completion, uint16_t timeout_ms);
+int8_t mxt_wait_for_completion(completion_t *comp, uint16_t timeout_ms);
 int8_t mxt_wait_for_chg_active(uint16_t timeout_ms);
 
 // irq handler 

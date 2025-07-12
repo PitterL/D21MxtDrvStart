@@ -14,7 +14,7 @@
 
 void app_init(void)
 {
-    u8 baud = 400000;
+    u8 baud = 0;
     u8 addr = 0x4A;
     void * bus;
 

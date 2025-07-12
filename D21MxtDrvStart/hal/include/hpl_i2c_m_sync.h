@@ -149,10 +149,10 @@ int32_t _i2c_m_sync_disable(struct _i2c_m_sync_device *const i2c_dev);
  *
  * \param[in] i2c_dev The pointer to i2c device structure
  * \param[in] msg The pointer to i2c msg structure
- *
+ * \param[in] count, message count
  * \return Return 0 for success and negative value for error
  */
-int32_t _i2c_m_sync_transfer(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg);
+int32_t _i2c_m_sync_transfer(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg, uint8_t count);
 
 /**
  * \brief Set baud rate of I2C
