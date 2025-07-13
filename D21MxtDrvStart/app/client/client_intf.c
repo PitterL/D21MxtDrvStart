@@ -270,16 +270,18 @@ int8_t mxt_wait_for_completion(completion_t *comp, uint16_t timeout_ms)
 	
 	while (++timer_1ms_count < timeout_ms) {
 		COMP_EXECUTE_POLL(*comp);
-
 		if (IS_COMPLETED(*comp)) {
+			dev_info("Wait for completion wait %d\n", timer_1ms_count);
+
 			INIT_COMPLETION(*comp);
+
 			return 0;
 		}
 
 		msleep(1);   /* delay for 1ms */
 	}
 	
-	dev_err("Wait for completion timed out.\n");
+	dev_info("Wait for completion timed out.\n");
 	
 	return -ETIMEDOUT;
 }
@@ -663,6 +665,12 @@ ssint_t __mxt_write_reg(void /*client_controller_t*/ *client, uint16_t reg, uint
 	struct client_controller *cc = (client_controller_t *)client;
 	struct bus_interface *bus = cc->bus;
 	ssint_t ret;
+
+	/* Note: 
+		The write operation with register addre 2 bytes and data following:
+		If the I2C driver support multi-package auto combination, you can use 2 splited messages like below,
+		other wise must combine the message into one package manullay.
+	*/
 
 	i2c_msg_t msg[2] = { 
 		{ /*.addr = addr,*/ .buf = &reg, .len = sizeof(reg), .flag = 0}, 

@@ -496,6 +496,9 @@
     <Compile Include="driver_init.h">
       <SubType>compile</SubType>
     </Compile>
+    <Compile Include="hpl\systick\hpl_systick.c">
+      <SubType>compile</SubType>
+    </Compile>
     <Compile Include="main.c">
       <SubType>compile</SubType>
     </Compile>
@@ -812,6 +815,7 @@
     <Folder Include="hpl\port\" />
     <Folder Include="hpl\sercom\" />
     <Folder Include="hpl\sysctrl\" />
+    <Folder Include="hpl\systick\" />
     <Folder Include="hri\" />
   </ItemGroup>
   <ItemGroup>

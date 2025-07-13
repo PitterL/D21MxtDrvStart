@@ -1128,9 +1128,11 @@ static ssint mxt_t6_command(struct mxt_data *data, u16 cmd_offset, u8 value, boo
 	} while (command_register != 0 && timeout_counter++ <= 100);
 
 	if (timeout_counter > 100) {
-		dev_err("Command failed!\n");
+		dev_err("T6 Command off %d val %d timeout!\n", cmd_offset, value);
 		return -EIO;
 	}
+
+	dev_info("T6 Command off %d val %d wait %d\n", cmd_offset, value, timeout_counter);
 
 	return 0;
 }
@@ -1280,7 +1282,6 @@ static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 	INIT_COMPLETION(data->crc_completion);
 
 	mxt_t6_command(data, cmd, value, true);
-
 	/*
 	 * Wait for crc message. On failure, CRC is set to 0 and config will
 	 * always be downloaded.
@@ -1290,7 +1291,6 @@ static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 
 static ssint mxt_update_cfg(struct mxt_data *data)
 {
-	ssint ret = 0;
 	u16 i, addr = 0;
 	const u8 *cfg = data->cfg_data;
 	u8 size = 0;
@@ -1304,7 +1304,7 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	u32 file_cfg_crc = get_file_cfg_crc();
 	const u8 *file_device_info = get_file_device_info();
 
-	dev_info("Config updated size %d\n", data->cfg_length);
+	dev_info("Config updated start, size %d\n", data->cfg_length);
 
 	/* Check ID information */ 
 	buffer = (u8 *)(&data->info);
@@ -1335,6 +1335,8 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	
 	/* Stop T70 Dynamic Configuration before calculation of CRC */
 	mxt_update_crc(data, MXT_COMMAND_BACKUPNV, MXT_BACKUP_W_STOP);
+
+	dev_info("Config updated #3");
 
     /* write config to ram and calculate the checksum */
     for ( i = 0; i < data->cfg_length; ) {
@@ -1400,10 +1402,10 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	mxt_update_crc(data, MXT_COMMAND_BACKUPNV, MXT_BACKUP_VALUE);
     msleep(200);	//Allow 200ms before issuing reset
 	
-    ret = __mxt_reset(data, F_RST_ANY);
-	if (ret) {
+    error = __mxt_reset(data, F_RST_ANY);
+	if (error) {
 		dev_err("Reset failed, ret=%d\n", error);
-		return ret;
+		return error;
 	}
 
 	if (data->config_crc.value == file_cfg_crc) {
@@ -1417,13 +1419,13 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	mxt_init_t7_power_cfg(data);
 #endif
 #ifdef CONFIG_MXT_IRQ
-	ret = mxt_check_retrigen(data);
-	if (ret) {
+	error = mxt_check_retrigen(data);
+	if (error) {
 		dev_err("Check Retrigen failed, ret=%d\n", error);
-		return ret;
+		return error;
 	}
 #endif
-	return ret;
+	return error;
 }
 #endif
 

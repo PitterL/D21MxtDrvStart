@@ -1461,9 +1461,7 @@ inline static int32_t _sercom_i2c_sync_wait_bus(struct _i2c_m_sync_device *const
 static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2c_dev, struct _i2c_m_msg *msg)
 {
 	void *             hw    = i2c_dev->hw;
-	// struct _i2c_m_msg *msg   = &i2c_dev->service.msg;
 	int                sclsm = hri_sercomi2cm_get_CTRLA_SCLSM_bit(hw);
-	//uint32_t           flags;
 
 	ASSERT(i2c_dev);
 
@@ -1489,9 +1487,6 @@ static int32_t _sercom_i2c_sync_send_address(struct _i2c_m_sync_device *const i2
 	}
 
 	return I2C_OK;
-
-	// return _sercom_i2c_sync_wait_bus(i2c_dev, &flags);
-	// return _sercom_i2c_sync_analyse_flags(hw, flags, msg);
 }
 
 /**

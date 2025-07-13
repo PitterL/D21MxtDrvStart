@@ -101,6 +101,11 @@ void EDBG_COM_init(void)
 	EDBG_COM_PORT_init();
 }
 
+void delay_driver_init(void)
+{
+	delay_init(SysTick);
+}
+
 void system_init(void)
 {
 	init_mcu();
@@ -151,4 +156,6 @@ void system_init(void)
 	// I2C_0_init();
 	
 	EDBG_COM_init();
+
+	delay_driver_init();
 }
