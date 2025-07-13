@@ -95,5 +95,7 @@ int main(void)
 			}
 		}
 		data_arrived = 0;
+
+		app_run();
 	}
 }

@@ -35,9 +35,10 @@
 // T10 and T25 are all implemented in code and will be selected by the object information, 
 // but you can select one of them according to your IC type to save code size
 //#define CONFIG_MXT_SELFTEST
-#define CONFIG_MXT_CFG_UPGRADE      // used for upgrade config
-#define CONFIG_MXT_BOOT  // used for quit bootloader after power up
-//#define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
+
+//#define CONFIG_MXT_BOOT  // used for quit bootloader after power up
+// #define CONFIG_MXT_CFG_UPGRADE      // used for upgrade config
+// #define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
 
 #if defined(CONFIG_OBJECT_T44) || defined(OBJECT_T144) 
 #define CONFIG_MXT_MSG_COUNT
@@ -338,8 +339,9 @@ struct message_count_info {
 #ifdef CONFIG_MXT_BOOT_FW_UPGRADE
 // 位于 <linux/firmware.h>
 typedef struct firmware {
-    size_t size;            // 固件数据的字节大小
     const u8 *data;         // 指向固件数据的指针（只读）
+	size_t size;            // 固件数据的字节大小
+	uint32_t info_crc;
 } firmware_t;
 #endif
 
@@ -441,5 +443,9 @@ void mxt_bus_listener(/* i2c_msg_t*/void *msg);
 void mxt_register_button_callback(object_button_call_event callback);
 void mxt_register_touch_callback(object_touch_call_event callback);
 void mxt_register_screen_callback(object_screen_call_event callback);
+
+#ifdef CONFIG_MXT_BOOT_FW_UPGRADE
+ssint mxt_update_fw_store(const firmware_t *fw);
+#endif
 
 #endif /* __ATMEL_MXT_TS_H */

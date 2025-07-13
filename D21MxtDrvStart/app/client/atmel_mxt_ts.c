@@ -11,7 +11,7 @@
 * option) any later version.
 *
 */
-#define DRIVER_VERSION_NUMBER "0.12"
+#define DRIVER_VERSION_NUMBER "0.13"
 
 #include <hal/i2c.h>
 #include <string.h>
@@ -996,19 +996,23 @@ static void mxt_calculate_crc(const u8 *base, u32 *crc, struct crc_control *crc_
 #ifdef CONFIG_MXT_IRQ
 static ssint mxt_check_retrigen(struct mxt_data *data)
 {
+	u8 irqflags;
+#ifdef OBJECT_T18
 	ssint error;
-	u8 val, irqflags;
+	u8 val;
+#endif
 #ifdef CONFIG_MXT_HA_SEQNUM
     u8 buff;
 #endif
 	
 	/* If it's low level trigger, it will not need retrigger */
-	irqflags = irq_get_trigger_type(data->irq)
+	irqflags = irq_get_trigger_type(data->irq);
 	if (irqflags & IRQF_TRIGGER_LOW) {
 	    dev_info("Level triggered\n");
 	    return 0;
 	}
 
+#ifdef OBJECT_T18
 	if (data->T18_address) {
 	     error = mxt_read_reg(data, data->T18_address + MXT_COMMS_CTRL, 1, &val);
 		if (error)
@@ -1019,6 +1023,7 @@ static ssint mxt_check_retrigen(struct mxt_data *data)
 			return 0;
 		}
 	}
+#endif
 
 #ifdef CONFIG_MXT_HA_SEQNUM
     if (data->crc_enabled) {   // need to enable retrigger in CONFIG_MXT_HA_SEQNUM mode
@@ -1132,7 +1137,7 @@ static ssint mxt_t6_command(struct mxt_data *data, u16 cmd_offset, u8 value, boo
 		return -EIO;
 	}
 
-	dev_info("T6 Command off %d val %d wait %d\n", cmd_offset, value, timeout_counter);
+	dev_dbg("T6 Command off %d val %d wait %d\n", cmd_offset, value, timeout_counter);
 
 	return 0;
 }
@@ -1240,37 +1245,6 @@ static ssint __mxt_reset(struct mxt_data *data, u8 flag)
 }
 #endif
 
-#ifdef CONFIG_MXT_IRQ
-static ssint mxt_reset(struct mxt_data *data, u8 flag) 
-{
-	ssint ret = 0;
-
-	dev_info("Resetting device(%02X)\n", flag);
-
-	mxt_disable_irq(data);
-
-	INIT_COMPLETION(data->reset_completion);
-
-	ret =__mxt_reset(data, flag);
-
-	mxt_acquire_irq(data);
-
-	if (!ret) {
-		ret = mxt_wait_for_completion(&data->reset_completion,
-				      MXT_RESET_TIMEOUT);
-		if (ret) {
-			dev_err("Wait for Resetting timeout(%d)\n", ret);
-			return ret;
-		}
-	} else {
-		dev_err("Resetting device failed(%d)\n", ret);
-			return ret;
-	}
-
-	return 0;
-}
-#endif
-
 #ifdef CONFIG_MXT_CFG_UPGRADE
 static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 {
@@ -1335,8 +1309,6 @@ static ssint mxt_update_cfg(struct mxt_data *data)
 	
 	/* Stop T70 Dynamic Configuration before calculation of CRC */
 	mxt_update_crc(data, MXT_COMMAND_BACKUPNV, MXT_BACKUP_W_STOP);
-
-	dev_info("Config updated #3");
 
     /* write config to ram and calculate the checksum */
     for ( i = 0; i < data->cfg_length; ) {
@@ -1462,6 +1434,35 @@ static void mxt_free_irq(struct mxt_data *data)
 		register_mxt_irq(&data->irq, NULL);
 		data->irq = 0;
 	}
+}
+
+static ssint mxt_reset(struct mxt_data *data, u8 flag) 
+{
+	ssint ret = 0;
+
+	dev_info("Resetting device(%02X)\n", flag);
+
+	mxt_disable_irq(data);
+
+	INIT_COMPLETION(data->reset_completion);
+
+	ret =__mxt_reset(data, flag);
+
+	mxt_acquire_irq(data);
+
+	if (!ret) {
+		ret = mxt_wait_for_completion(&data->reset_completion,
+				      MXT_RESET_TIMEOUT);
+		if (ret) {
+			dev_err("Wait for Resetting timeout(%d)\n", ret);
+			return ret;
+		}
+	} else {
+		dev_err("Resetting device failed(%d)\n", ret);
+			return ret;
+	}
+
+	return 0;
 }
 #endif
 
@@ -2129,7 +2130,9 @@ ssint mxt_initialize(void/*client_controller_t*/ *client)
 	INIT_COMPLETION(data->chg_completion);
 	INIT_COMPLETION(data->reset_completion);
 	INIT_COMPLETION(data->crc_completion);
+
 #ifndef CONFIG_MXT_IRQ
+	// Use Polling callback for competion event
 	COMP_SET_POLL(data->chg_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
 	COMP_SET_POLL(data->reset_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
 	COMP_SET_POLL(data->crc_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
@@ -2235,6 +2238,10 @@ void mxt_remove(void)
 {
 	struct mxt_data *data = &g_mxt_data;
 
+#ifdef CONFIG_MXT_IRQ
+	mxt_free_irq(data);
+#endif
+
 	COMPLETE(data->chg_completion);
 	COMPLETE(data->reset_completion);
 	COMPLETE(data->crc_completion);
@@ -2296,7 +2303,7 @@ static ssint mxt_check_firmware_format(const struct firmware *fw)
 
 static ssint mxt_load_fw(struct mxt_data *data, const firmware_t *fw)
 {
-	u32 frame_size;
+	u16 frame_size;
 	u32 pos = 0;
 	u32 retry = 0;
 	u16 frame = 0;
@@ -2367,6 +2374,11 @@ static ssint mxt_load_fw(struct mxt_data *data, const firmware_t *fw)
 		/* Take account of CRC bytes */
 		frame_size += 2;
 
+		if (frame_size > 0xFFFF || pos + frame_size > fw->size) {
+			dev_err("frame_size %d overflow %d bytes\n", frame_size,  fw->size - (pos + frame_size));
+			goto disable_irq;
+		}
+
 		/* Write one frame to device */
 		ret = mxt_bootloader_write(data->client, data->bootloader_addr, &fw->data[pos], frame_size);
 		if (ret)
@@ -2390,11 +2402,11 @@ static ssint mxt_load_fw(struct mxt_data *data, const firmware_t *fw)
 		}
 
 		if (pos >= fw->size) {
-			dev_info("Sent %u frames, %zu bytes\n",
+			dev_info("Sent %u frames, %lu bytes\n",
 				frame, fw->size);
 		}
 		else if (frame % 50 == 0) {
-			dev_info("Sent %u frames, %d/%zu bytes\n",
+			dev_info("Sent %u frames, %lu/%lu bytes\n",
 				frame, pos, fw->size);
 		}
 	}
@@ -2415,7 +2427,7 @@ static ssint mxt_load_fw(struct mxt_data *data, const firmware_t *fw)
 	}
 
 disable_irq:
-	// mxt_disable_irq(data);
+	// mxt_disable_irq(data);	// Move to parent's call
 release_firmware:
 	// release_firmware(fw);
 
@@ -2428,10 +2440,15 @@ release_firmware:
 	return ret;
 }
 
-static ssint mxt_update_fw_store(const firmware_t *fw)
+ssint mxt_update_fw_store(const firmware_t *fw)
 {
 	struct mxt_data *data = &g_mxt_data;
 	ssint error = 0;
+
+	if (data->info_crc.value == fw->info_crc) {
+		dev_info("Firmware info crc consistent, no need to upgrade\n");
+		return 0;
+	}
 
 #ifdef CONFIG_MXT_IRQ
 	// Disable IRQ
@@ -2448,7 +2465,7 @@ static ssint mxt_update_fw_store(const firmware_t *fw)
 		// Not the `irq` should be disabled to call __mxt_reset() for the Seq num synchronization
 		return error;
 	} else {
-		dev_info("The firmware update succeeded, Reset\n");
+		dev_info("The firmware update succeeded, reseting\n");
 		msleep(MXT_FW_FLASH_TIME);	
 	}
 

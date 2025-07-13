@@ -25,3 +25,8 @@ void app_init(void)
 
     client_intf_init(bus, NULL);
 }
+
+void app_run(void)
+{
+    client_intf_process();
+}

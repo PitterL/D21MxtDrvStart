@@ -46,10 +46,10 @@ int8_t mxt_wait_for_chg_active(uint16_t timeout_ms);
 u8 irq_get_trigger_type(u8 irq);
 
 typedef void (*ext_irq_cb_t)(void);
-void register_mxt_irq(unsigned int *irq, ext_irq_cb_t mxt_interrupt);
+void register_mxt_irq(uint8_t *irq, ext_irq_cb_t cb);
 
-void enable_irq(unsigned int irq);
-void disable_irq(unsigned int irq);
+void enable_irq(uint8_t irq);
+void disable_irq(uint8_t irq);
 #endif
 
 #ifdef CONFIG_MXT_CFG_UPGRADE
@@ -62,14 +62,14 @@ uint32_t get_file_cfg_crc(void);
 
 #ifdef CONFIG_MXT_BOOT
 uint8_t client_app_addr(void /*client_controller_t*/ *client);
-int8_t mxt_bootloader_read(void /*client_controller_t*/ *client, u8 i2c_addr, u8 *val, uint8_t count);
-int8_t mxt_bootloader_write(void /*client_controller_t*/ *client, u8 i2c_addr, const u8 * const val, uint8_t count);
+int8_t mxt_bootloader_read(void /*client_controller_t*/ *client, uint8_t i2c_addr, uint8_t *val, uint16_t count);
+int8_t mxt_bootloader_write(void /*client_controller_t*/ *client, uint8_t i2c_addr, const uint8_t * const val, uint16_t count);
 #endif
 
-ssint_t __mxt_write_reg(void /*host_controller_t*/ *client, u16 reg, u16 len,
+ssint_t __mxt_write_reg(void /*host_controller_t*/ *client, uint16_t reg, uint16_t len,
 	const void *val);
 
-ssint_t __mxt_read_reg(void /*host_controller_t*/ *client, u16 reg, u16 len,
+ssint_t __mxt_read_reg(void /*host_controller_t*/ *client, uint16_t reg, uint16_t len,
     void *val);
 
 typedef ssint_t (*cb_client_func_data_send)(uint8_t *data, uint8_t len);

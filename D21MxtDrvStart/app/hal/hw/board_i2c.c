@@ -86,9 +86,11 @@ int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
 
     i2c_m_sync_enable(ihc->hw);
     
-    // Set slave addr
-    msg->addr = ihc->addr;
-
+    // Set slave addr if not included in message data
+	if (!msg->addr) {
+		msg->addr = ihc->addr;
+	}
+	
     // Transfer data package
     result = i2c_m_sync_transfer(ihc->hw, (struct _i2c_m_msg *)msg, count);
     if (0 != result) {
