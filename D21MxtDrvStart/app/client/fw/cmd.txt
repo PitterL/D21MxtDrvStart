@@ -1,0 +1,10 @@
+<1> Config to .h file:
+git clone https://github.com/rocup/MCU-Driver-Reference-for-maxtouch.git
+cd Tools\python--master
+python raw2C.py -f xxx.raw
+
+<2> Firmware to .h file:
+In Linux shell and install xxd tools if not exits
+xxd -r -p ./xxx.enc > xxx.fw
+xxd -i -c 32 ./xxx.fw > xxx.h
+
