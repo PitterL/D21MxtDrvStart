@@ -11,7 +11,7 @@
 * option) any later version.
 *
 */
-#define DRIVER_VERSION_NUMBER "0.13"
+#define DRIVER_VERSION_NUMBER "0.14"
 
 #include <hal/i2c.h>
 #include <string.h>
@@ -367,7 +367,7 @@ static void mxt_proc_t100_scr_message(struct mxt_data *data, u8 *message)
 	u8 atch;
 	u8 intarea;
 	
-	id = message[0] - data->tch_obj_info.reportid_min - MXT_RSVD_RPTIDS;
+	id = message[0] - data->tch_obj_info.reportid_min;
 	if (id > MXT_RSVD_RPTIDS)
 		return;
 	
@@ -1862,7 +1862,7 @@ static ssint mxt_read_info_block(struct mxt_data *data)
 #ifdef CONFIG_MXT_MSG_COUNT
 	/* If T44/ T144 exists, T5 position has to be directly after */
 	if (data->msg_cnt_info.address) {
-		if (data->T5_address != data->msg_cnt_info.address + data->msg_cnt_info.msg_count_size) {
+		if (data->T5_address != (data->msg_cnt_info.address + data->msg_cnt_info.msg_count_size)) {
 			dev_err("Invalid T44/144 position: T5 0x%04x, T44 0x%04x size %d\n", data->T5_address, 
 				data->msg_cnt_info.address, data->msg_cnt_info.msg_count_size);
 			return -EINVAL;

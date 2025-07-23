@@ -36,7 +36,7 @@
 // but you can select one of them according to your IC type to save code size
 //#define CONFIG_MXT_SELFTEST
 
-//#define CONFIG_MXT_BOOT  // used for quit bootloader after power up
+#define CONFIG_MXT_BOOT  // used for quit bootloader after power up
 // #define CONFIG_MXT_CFG_UPGRADE      // used for upgrade config
 // #define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
 

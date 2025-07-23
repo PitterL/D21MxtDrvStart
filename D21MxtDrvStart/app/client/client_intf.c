@@ -30,6 +30,8 @@ The lock and unlock should be modified based on your MCU atomic definition.
 #define  LOCK() cpu_irq_disable()
 #define  UNLOCK() cpu_irq_enable() 
 
+// #define NUM_TOUCH_SLOTS 10
+#ifdef NUM_TOUCH_SLOTS
 typedef union {
 	struct {
 		uint16_t x;
@@ -38,40 +40,6 @@ typedef union {
 
 	uint32_t value;
 } __attribute__((__packed__)) point_t;
-
-#ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER
-// Define the touch input report data structure
-typedef struct {
-	struct {
-		uint8_t tipSwitchAndRange:2;
-		uint8_t rsv0:6;
-	};
-
-	uint8_t contactId;
-
-	point_t point;
-} touch_collection_t;
-
-typedef struct {
-	uint8_t reportID;
-#define USB_HID_DIGITIZER_REPORT_TOUCH_USAGE_REPORT_COUNT 2U
-	touch_collection_t collection[USB_HID_DIGITIZER_REPORT_TOUCH_USAGE_REPORT_COUNT];
-	uint16_t scanTime;
-	uint8_t num_touches;
-} __attribute__((__packed__)) TouchScreenReport_t;
-
-// Define the keyboard input report data structure
-typedef struct {
-	uint8_t reportID;						// reporter ID
-	uint8_t modifier;
-	uint8_t rsv;
-    uint8_t keys[USB_HID_DIGITIZER_REPORT_KEY_USAGE_COUNT];        // Keyboard input (supports up to x keys)
-} __attribute__((__packed__)) KeyboardReport_t;
-
-#define NUM_TOUCH_SLOTS USB_HID_DIGITIZER_REPORT_TOUCH_USAGE_MAX_COUNT
-#else
-#define NUM_TOUCH_SLOTS 10
-#endif
 
 typedef struct {
 	struct {
@@ -92,6 +60,7 @@ typedef struct {
 	uint8_t max_slots;
 	mt_slot_t slots[NUM_TOUCH_SLOTS];
 } touch_slots_t;
+#endif
 
 typedef struct {
 	integer_size_t keystatus;
@@ -108,10 +77,13 @@ typedef struct {
 
 typedef struct client_controller {
 	uint8_t addr; /* app address */
-	bus_interface_t *bus;
 	cc_status_t status;
+
+#ifdef NUM_TOUCH_SLOTS
 	touch_slots_t touch_slots;
-	button_state_t button_state;
+#endif
+
+	bus_interface_t *bus;
 	cb_client_func_data_send cb_send;
 } client_controller_t;
 
@@ -132,13 +104,13 @@ client_controller_t g_client_controller;
  copy the config array using the raw2array tool. Please contact the config provider
  to get the tool.
  *************************************************************************************/
-#if CONFIG_MXT_CFG_VALID
-#include "fw/config_raw.h"
-#else
+#if CONFIG_MXT_CFG_DUMMY
 uint8_t file_device_info[] = {0,0,0,0,0,0,0};
 uint32_t file_block_info_crc = 0;
 uint32_t file_cfg_crc = 0;
 uint8_t file_cfg_data[] = {};
+#else
+#include "fw/raw_ae.h"
 #endif
 
 const uint8_t *get_file_device_info(void)
@@ -166,11 +138,10 @@ uint32_t get_file_cfg_crc(void)
 {
 	return file_cfg_crc;
 }
-
 #endif
 
 #ifdef CONFIG_MXT_BOOT_FW_UPGRADE
-#include "fw/fw_ac.h"
+#include "fw/fw_ae.h"
 #endif
 
 /*************************************************************************************
@@ -667,6 +638,7 @@ void disable_irq(uint8_t irq)
 }
 #endif
 
+#ifdef NUM_TOUCH_SLOTS
 void input_set_slot_state(touch_slots_t *ts, uint8_t id, uint16_t x, uint16_t y, bool pressed)
 {
 	mt_slot_t *st = ts->slots;
@@ -736,258 +708,38 @@ void input_slots_free(mt_slot_t *st)
 {
 	memset(st, 0, sizeof(*st));
 }
+#endif
+
+#ifdef CONFIG_OBJECT_SCREEN_STATUS
+void client_screen_call_event(u8 id, u8 status, u8 numtouch, u8 area, u8 atch, u8 intarea)
+{
+	DBG_INFO(DEBUG_CLIENT, "<Client> Screen: id %d, status %02X, numtouch %d, area %d atch %d intarea %d", 
+		id, status, numtouch, area, atch, intarea);
+}
+#endif
 
 void client_touch_call_event(uint8_t id, uint8_t status, uint16_t x, uint16_t y, uint8_t type, uint8_t area, uint8_t amplitude)
 {
 	client_controller_t *cc = &g_client_controller;
+#ifdef NUM_TOUCH_SLOTS
 	touch_slots_t *ts = &cc->touch_slots;
-
+#endif
 	if (!CC_INIT(cc))
 		return;
 
+#ifdef NUM_TOUCH_SLOTS
 	if (id >= NUM_TOUCH_SLOTS) {
 		return;
 	}
+#endif
 
 	DBG_INFO(DEBUG_CLIENT, "<Client> Event: id %d, status %02X, x %d, y %d", id, status, x, y);
 
+#ifdef NUM_TOUCH_SLOTS
 	input_set_slot_state(ts, id, x, y, (status & MXT_T100_DETECT)? true: false);
-	
+#endif
 	CC_SET_TOUCH_READY(cc, true);
 }
-
-#ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER
-/*
-    Send touch data to USB host through IN Token, this function called by each USB SOF Frame
-    @cb_send: callback for send function, the data is handled by API if return true
-	@frame: usb frame no
-    @return: ZERO: success; -ENODATA: nothing to send; -EAGAIN: continue to send; Other value: falied code
-*/
-int8_t client_touch_send(cb_client_func_data_send cb_send, uint16_t frame)
-{
-	client_controller_t *cc = &g_client_controller;
-	touch_slots_t *ts = &cc->touch_slots;
-	TouchScreenReport_t touch_report = { .reportID = UDI_HID_REPORT_ID_MTOUCH };
-	uint8_t i, curr, max_slots, num_touches;
-	mt_slot_t *st;
-	int8_t result;
-
-	if (!CC_TCH_READY(cc)) {
-		return -ENODATA;
-	}
-
-	curr = ts->curr_slot;
-	max_slots = input_slots_used_max(ts);
-	// first slot
-	if (curr == 0) {
-		if (max_slots > ts->max_slots) {
-			ts->max_slots = max_slots;
-		}
-	}
-
-	num_touches = input_slots_used_count(ts);
-	DBG(DEBUG_CLIENT, "<Client> Slots %d, touches %d, curr %d, liftup %d cc %d\r\n", (void *)ts->slots, sizeof(ts->slots), "%02X ",
-		ts->max_slots, num_touches, curr, ts->liftup, cc->status);
-
-	// Fill the report data
-	st = &ts->slots[curr];
-	for ( i = 0; i < ARRAY_SIZE(touch_report.collection); i++ ) {
-		touch_report.collection[i].tipSwitchAndRange = SLOT_USED(st[0])? 3: 0;
-		touch_report.collection[i].rsv0 = 0;
-		touch_report.collection[i].contactId = curr + i + 1;
-		touch_report.collection[i].point.value = st->point.value;
-
-		// Free slot when release
-		if (SLOT_RELEASE(st[0]) && SLOT_USED(st[0])) {
-			input_slots_free(st);
-		}
-		
-		st++;
-	}
-
-	touch_report.num_touches = curr == 0? ts->max_slots: 0;
-	touch_report.scanTime = frame;
-
-	DBG(DEBUG_CLIENT, "<Client> Slots %d, touches %d, curr %d, liftup %d status %d\r\n", (void *)&touch_report, sizeof(touch_report), "%02X ", 
-		ts->max_slots, num_touches, curr, ts->liftup, cc->status);
-
-	// Send Touch Screen data
-	result = cb_send((uint8_t *)&touch_report, sizeof(touch_report));
-	if (result) {
-		dev_err("<Client> client send touch report failed %d\r", result);
-		result = -EIO;
-	} else {
-		result = -EAGAIN;
-		// clear report if no finger touched
-		if (max_slots == 0) {
-			if (curr == 0) {
-				if (!ts->liftup) {
-					ts->liftup = true;
-					DBG_INFO(DEBUG_NONE, "<Client> Clear fingers, slots %d", ts->max_slots);
-				}
-			}
-		} else {
-			ts->liftup = false;
-		}
-
-		curr += ARRAY_SIZE(touch_report.collection);
-		// report at the final slot
-		if (curr >= ts->max_slots) {
-			if (ts->liftup) {
-				DBG_INFO(DEBUG_CLIENT, "<Client> Lift up");
-				ts->liftup = false;
-				ts->max_slots = 0;
-				result = 0;
-			}
-
-			// round to front
-			curr = 0;
-		}
-
-		ts->curr_slot = curr;
-		DBG_INFO(DEBUG_NONE, "<Client> next curr %d", curr);
-	}
-
-	return result;
-}
-
-#ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER_KEYBOARD
-uint8_t ascii_to_hid(uint8_t ascii_char) {
-    if (ascii_char >= 'a' && ascii_char <= 'z') {
-        return 0x04 + (ascii_char - 'a');
-    } else if (ascii_char >= 'A' && ascii_char <= 'Z') {
-        return 0x04 + (ascii_char - 'A');
-    } else if (ascii_char >= '1' && ascii_char <= '9') {
-        return 0x1E + (ascii_char - '1');
-    } else if (ascii_char == '0') {
-        return 0x27;
-    } else if (ascii_char == ' ') {
-        return 0x2C;
-    } else if (ascii_char == '\n') {
-        return 0x28;
-    }
-    // 其他字符需要特殊处理
-    return 0x00; // No Event
-}
-
-enum { LEFT_CTRL = 0, LEFT_SHIFT, LEFT_ALT, LEFT_GUI, RIGHT_CTRL, RIGHT_SHIFT, RIGHT_ALT, RIGHT_GUI };
-
-void client_button_call_event(uint8_t id, bool pressed)
-{
-	client_controller_t *cc = &g_client_controller;
-	button_state_t *btn = &cc->button_state;
-
-	if (!CC_INIT(cc))
-		return;
-
-	if (pressed) {
-		SET_BIT(btn->keystatus, id);
-	} else {
-		CLR_BIT(btn->keystatus, id);
-	}
-
-	CC_SET_BUTTON_READY(cc, true);
-}
-
-/*
-    Send button data to USB host through IN Token, this function called by each USB SOF Frame
-    @cb_send: callback for send function, the data is handled by API if return true
-	@frame: usb frame no
-    @return: ZERO: success; -ENODATA: nothing to send; Other value: falied code
-*/
-int8_t client_button_send(cb_client_func_data_send cb_send, uint16_t frame)
-{
-	client_controller_t *cc = &g_client_controller;
-	button_state_t *btn = &cc->button_state;
-	KeyboardReport_t button_report = {.reportID = UDI_HID_REPORT_ID_BUTTONS, .modifier = 0 };
-	uint8_t key, count, ascode, usage;
-	int8_t result = -ENODATA;
-
-	if (!CC_BTN_READY(cc)) {
-		return result;
-	}
-
-	for ( key = 0, count = 0; key < _INTEGRAL_BITS; key++ ) {
-		if(!TEST_BIT(btn->keystatus, key))
-			continue;
-
-		ascode = obp_get_keycode(key);
-		if (ascode == 0x00) {
-			continue;
-		}
-
-		usage = ascii_to_hid(ascode);
-		if (usage == 0x00) {
-			continue;
-		}
-
-		dev_dbg("<Client> key id %d ascii %02X->Hid %02X\r", key, ascode, usage);
-
-		// add button to buffer			
-		button_report.keys[count] = usage;
-
-		// modifier
-		if (ascode >= 'A' && ascode <= 'Z') {
-			button_report.modifier = BIT(LEFT_SHIFT); // Shift modifier
-		}
-
-		count++;
-		if (count >= USB_HID_DIGITIZER_REPORT_KEY_USAGE_COUNT) {
-			// Full
-			break;
-		}
-	}
-
-	result = cb_send((uint8_t *)&button_report, sizeof(button_report));
-	if (!result) {
-		dev_err("<Client> client send touchscreen failed, retry later\r");
-		return -EIO;
-	} else {
-		print_hex_dump(DEBUG_INFO, "<Client> keyboard report: \r\n", 0, 16, 0, (uint8_t *)&button_report, sizeof(button_report), false);
-	}
-
-	return result;
-}
-#endif
-
-/*
-    Send local data to USB host through IN Token, this function called by each USB SOF Frame
-    @cb_send: callback for send function, the data is handled by API if return true
-	@frame: usb frame no
-    @return: ZERO: success; -ENODATA: nothing to send; Other value: falied code
-*/
-int8_t client_intf_send(cb_client_func_data_send cb_send, uint16_t frame)
-{
-	client_controller_t *cc = &g_client_controller;
-	int8_t result = -ENODATA;
-
-	if (!CC_INIT(cc)) {
-		return -EIO;
-	}
-
-	if (CC_TCH_READY(cc)) {
-		result = client_touch_send(cb_send, frame);
-		if (0 == result) {
-			CC_SET_TOUCH_READY(cc, false);
-		}
-	} 
-#ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER_KEYBOARD	
-	else if (CC_BTN_READY(cc)) {
-		result = client_button_send(cb_send, frame);
-		if (0 == result) {
-			CC_SET_BUTTON_READY(cc, false);
-		}
-	}
-#endif
-
-	return result;
-}
-
-void client_intf_listener(void *msg)
-{
-	mxt_bus_listener(msg);
-}
-#endif
 
 int8_t client_intf_init(void /*bus_interface_t*/* intf, cb_client_func_data_send cb_send)
 {
@@ -1024,7 +776,11 @@ int8_t client_intf_init(void /*bus_interface_t*/* intf, cb_client_func_data_send
 #endif
 
 	CC_SET_STATUS(cc, STATUS_INIT);
+
 	mxt_register_touch_callback(client_touch_call_event);
+#ifdef CONFIG_OBJECT_SCREEN_STATUS
+	mxt_register_screen_callback(client_screen_call_event);
+#endif
 #ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER_KEYBOARD
 	mxt_register_button_callback(client_button_call_event);
 #endif

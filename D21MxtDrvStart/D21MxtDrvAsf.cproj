@@ -282,11 +282,9 @@
       <Value>DEBUG</Value>
       <Value>_INTEGRAL_BITS_32</Value>
       <Value>CONFIG_DEBUG</Value>
-      <Value>CONFIG_MXT_CFG_VALID</Value>
       <Value>xCONFIG_MXT_IRQ</Value>
       <Value>CONFIG_MXT_BOOT_FW_UPGRADE</Value>
       <Value>CONFIG_MXT_CFG_UPGRADE</Value>
-      <Value>CONFIG_MXT_BOOT</Value>
     </ListValues>
   </armgcc.compiler.symbols.DefSymbols>
   <armgcc.compiler.directories.IncludePaths>
