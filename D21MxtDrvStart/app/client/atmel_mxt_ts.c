@@ -913,10 +913,10 @@ void mxt_process_messages_auto(struct mxt_data *data)
 	if (false) { 
 #ifdef CONFIG_MXT_MSG_COUNT
 	} else if (data->msg_cnt_info.address) {
-	    return mxt_process_messages_t44_t144(data);
+	    mxt_process_messages_t44_t144(data);
 #else
 	} else {
-	    return mxt_process_messages(data);
+	    mxt_process_messages(data);
 #endif
 	}
 }
@@ -1757,7 +1757,7 @@ static ssint mxt_read_info_block(struct mxt_data *data)
 	ssint error;
 	size_t size;
 	u8 *id_buf, *buf;
-	u8 i, num_objects;
+	u8 i, j, num_obj_read, num_objects;
 	u32 calculated_crc = 0;
 	u16 addr = 0;
 	u8 reportid;
@@ -1802,14 +1802,24 @@ static ssint mxt_read_info_block(struct mxt_data *data)
 	addr = MXT_OBJECT_START;
 	buf = data->msg_buf;       /* use message buf to store the info block data temporary */
 
-	size = sizeof(struct mxt_object);
-	crc_ctrl.end_off = size;
-	
 	/* Valid Report IDs start counting from 1 */
 	reportid = 1;
 
-	for ( i = 0; i < num_objects; i++ ) {
+	/*
+		The loop will cost dozen of milliseconds to finish whole object table, typically ~15ms
+		the Lager MAX_TABLE_COUNT_ONE_CYCLE will get more effient playload of I2C, but with more memory cost
+	*/
+	for ( i = 0; i < num_objects; i += num_obj_read ) {
 		/* read data to buffer, start from index 1 for crc calculating */
+		num_obj_read = num_objects - i;
+		if (num_obj_read > MAX_TABLE_COUNT_ONE_CYCLE) {
+			num_obj_read = MAX_TABLE_COUNT_ONE_CYCLE;
+		} else {
+			// the last frame data need to deal with the last data
+			crc_ctrl.data_end = true;
+		}
+
+		size = num_obj_read * sizeof(struct mxt_object);
         error = mxt_read_reg(data, addr, size, buf);
 		if (error) {
 			return error;
@@ -1817,16 +1827,15 @@ static ssint mxt_read_info_block(struct mxt_data *data)
 		addr += size;
 
         /* Parse object table information */
-        error = mxt_parse_object_table(data, (struct mxt_object *)buf, &reportid);
-        if (error) {
-	        dev_err("Error %d parsing object table\n", error);
-	        return error;
-        }
-		
-		// the last frame data need to deal with the last data
-		if (i == num_objects - 1) 
-            crc_ctrl.data_end = true;
-			
+		for (j = 0; j < num_obj_read; j++) {
+			error = mxt_parse_object_table(data, (struct mxt_object *)buf + j, &reportid);
+			if (error) {
+				dev_err("Error %d parsing object table\n", error);
+				return error;
+			}
+		}
+
+		crc_ctrl.end_off = size;
 		mxt_calculate_crc(buf, &calculated_crc, &crc_ctrl);
 	}
 	

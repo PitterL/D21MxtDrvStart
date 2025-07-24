@@ -49,6 +49,7 @@ static void tx_cb_EDBG_COM(const struct usart_async_descriptor *const io_descr)
 	gpio_toggle_pin_level(LED0);
 }
 
+#ifdef CONFIG_EDBG_UART_INPUT
 static void rx_cb_EDBG_COM(const struct usart_async_descriptor *const io_descr)
 {
 	/* Receive completed */
@@ -60,6 +61,7 @@ static void err_cb_EDBG_COM(const struct usart_async_descriptor *const io_descr)
 	/* error handle */
 	io_write(&EDBG_COM.io, example_hello_world, 12);
 }
+#endif
 
 int _write(int file, char *ptr, int len)
 {
@@ -72,21 +74,23 @@ int _read(int file, char *ptr, int len)
 
 int main(void)
 {
+#ifdef CONFIG_EDBG_UART_INPUT
 	uint8_t recv_char;
-
+#endif
 	atmel_start_init();
 
 	usart_async_register_callback(&EDBG_COM, USART_ASYNC_TXC_CB, tx_cb_EDBG_COM);
+#ifdef CONFIG_EDBG_UART_INPUT
 	usart_async_register_callback(&EDBG_COM, USART_ASYNC_RXC_CB, rx_cb_EDBG_COM);
 	usart_async_register_callback(&EDBG_COM, USART_ASYNC_ERROR_CB, err_cb_EDBG_COM);
 	usart_async_enable(&EDBG_COM);
-
+#endif
 	io_write(&EDBG_COM.io, example_hello_world, sizeof(example_hello_world));
 
 	app_init();
 
 	while (1) {
-		/*
+#ifdef CONFIG_EDBG_UART_INPUT
 		if (data_arrived == 0) {
 			continue;
 		}
@@ -97,9 +101,9 @@ int main(void)
 		}
 
 		data_arrived = 0;
-		*/
-		app_run();
-		
+#else
 		delay_us(10);
+#endif
+		app_run();
 	}
 }

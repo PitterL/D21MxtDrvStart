@@ -846,8 +846,3 @@ void client_reset_set(bool assert)
 {
 	board_set_gpio_level(GP_RST, GPIO_DIRECTION_OUT, assert? false: true);
 }
-
-bool client_ping(void)
-{
-	
-}
