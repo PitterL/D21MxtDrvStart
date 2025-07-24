@@ -14,7 +14,7 @@
 #include "board_i2c.h"
 typedef int32_t i2c_error_t;
 
-enum { FLAG_BUS_INIT,  FLAG_BUS_BUSY };
+enum { FLAG_BUS_INIT,  FLAG_BUS_EN };
 
 struct i2c_m_sync_desc I2C_0;
 
@@ -69,6 +69,7 @@ void iic_board_deinit(void *dbc)
  * \brief I/O write interface
  */
 
+
 int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
 {
     i2c_host_t *ihc = (i2c_host_t *)dbc;
@@ -84,8 +85,12 @@ int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
         return ERR_BAD_DATA;
     }
 
-    i2c_m_sync_enable(ihc->hw);
-    
+    if (!TEST_BIT(ihc->flag, FLAG_BUS_EN)) {
+        if (ERR_NONE == i2c_m_sync_enable(ihc->hw)) {
+            SET_BIT(ihc->flag, FLAG_BUS_EN);
+        }
+    }
+
     // Set slave addr if not included in message data
 	if (!msg->addr) {
 		msg->addr = ihc->addr;
@@ -99,24 +104,32 @@ int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
         DBG(DEBUG_HW, "<IIC> I2C Transfer %d (addr %02X, flag %02X) result %d:\r\n", msg->buf, msg->len, "%02X ", i, msg->addr, msg->flag, result);
     }
 
-    i2c_m_sync_disable(ihc->hw);
-
     if (0 == result) {
         return ERR_NONE;
-    } else if (I2C_ERR_BUSY == result) {
-        return ERR_NOT_READY;
-    } else if (I2C_ERR_BAD_ADDRESS == result) {
-        return ERR_BAD_ADDRESS;
-    } else if (I2C_ERR_BUS == result) {
-        return ERR_IO;
     } else {
-        return ERR_BAD_DATA;
+        i2c_m_sync_disable(ihc->hw);
+        CLR_BIT(ihc->flag, FLAG_BUS_EN);
+    
+        if (I2C_ERR_BUSY == result) {
+            return ERR_NOT_READY;
+        } else if (I2C_ERR_BAD_ADDRESS == result) {
+            return ERR_BAD_ADDRESS;
+        } else if (I2C_ERR_BUS == result) {
+            return ERR_IO;
+        } else {
+            return ERR_BAD_DATA;
+        }
     }
 }
 
 void iic_board_error(void *dbc)
 {
+    i2c_host_t *ihc = (i2c_host_t *)dbc;
+
     DBG_INFO(ERROR_HW, "<IIC> IIC Error Called\r");
+
+    i2c_m_sync_disable(ihc->hw);
+    CLR_BIT(ihc->flag, FLAG_BUS_EN);
 }
 
 void iic_board_set_address(void *dbc, uint8_t addr)

@@ -23,7 +23,7 @@ enum {
     DEBUG_MPTT = 1,
     DEBUG_MXT = 5,
     DEBUG_OBP = 3,
-    DEBUG_CLIENT = 3,
+    DEBUG_CLIENT = 2,
 
     DEBUG_WARN = 1,
     DEBUG_ERR = 1,

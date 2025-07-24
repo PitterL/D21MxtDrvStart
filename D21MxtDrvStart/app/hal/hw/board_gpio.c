@@ -22,13 +22,13 @@ static port_pin_t g_board_ports_list[NUM_FUNCTION_GPIOS] = {
     { .port = GPIO_PORTB, .pin = 12, .dir = GPIO_DIRECTION_OUT, .level = true },
 
     // GP_3V3_EN: VDD 3v3
-    { .port = GPIO_PORTA, .pin = 8, .dir = GPIO_DIRECTION_OUT, .level = true },
+    { .port = GPIO_PORTA, .pin = 8, .dir = GPIO_DIRECTION_OUT, .level = true, .delay = 20 },
 
     // GP_5V_EN: VDD 5v charge pumper
-    { .port = GPIO_PORTB, .pin = 0, .dir = GPIO_DIRECTION_OUT, .level = true },
+    { .port = GPIO_PORTB, .pin = 0, .dir = GPIO_DIRECTION_OUT, .level = true, .delay = 20 },
     
     // GP_RST
-    { .port = GPIO_PORTB, .pin = 13, .dir = GPIO_DIRECTION_OUT, .level = true },
+    { .port = GPIO_PORTB, .pin = 13, .dir = GPIO_DIRECTION_OUT, .level = true, .delay = 200 },
 
     // FN_SDA
     { .port = GPIO_PORTA, .pin = 16, .dir = GPIO_DIRECTION_IN, .level = false },

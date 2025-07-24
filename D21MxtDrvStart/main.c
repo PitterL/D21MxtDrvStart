@@ -77,15 +77,16 @@ int main(void)
 	atmel_start_init();
 
 	usart_async_register_callback(&EDBG_COM, USART_ASYNC_TXC_CB, tx_cb_EDBG_COM);
-	// usart_async_register_callback(&EDBG_COM, USART_ASYNC_RXC_CB, rx_cb_EDBG_COM);
-	// usart_async_register_callback(&EDBG_COM, USART_ASYNC_ERROR_CB, err_cb_EDBG_COM);
+	usart_async_register_callback(&EDBG_COM, USART_ASYNC_RXC_CB, rx_cb_EDBG_COM);
+	usart_async_register_callback(&EDBG_COM, USART_ASYNC_ERROR_CB, err_cb_EDBG_COM);
 	usart_async_enable(&EDBG_COM);
 
-	// io_write(&EDBG_COM.io, example_hello_world, sizeof(example_hello_world));
+	io_write(&EDBG_COM.io, example_hello_world, sizeof(example_hello_world));
 
 	app_init();
 
 	while (1) {
+		/*
 		if (data_arrived == 0) {
 			continue;
 		}
@@ -94,8 +95,11 @@ int main(void)
 			while (io_write(&EDBG_COM.io, &recv_char, 1) != 1) {
 			}
 		}
-		data_arrived = 0;
 
+		data_arrived = 0;
+		*/
 		app_run();
+		
+		delay_us(10);
 	}
 }

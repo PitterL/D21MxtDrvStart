@@ -28,7 +28,7 @@
 // <e> Advanced
 // <id> i2c_master_advanced
 #ifndef CONF_SERCOM_1_I2CM_ADVANCED_CONFIG
-#define CONF_SERCOM_1_I2CM_ADVANCED_CONFIG 1
+#define CONF_SERCOM_1_I2CM_ADVANCED_CONFIG 0
 #endif
 
 // <o> TRise (ns) <0-300>
@@ -196,7 +196,7 @@
 // <i> USART baud rate setting
 // <id> usart_baud_rate
 #ifndef CONF_SERCOM_3_USART_BAUD
-#define CONF_SERCOM_3_USART_BAUD 115200
+#define CONF_SERCOM_3_USART_BAUD 921600 // 115200
 #endif
 
 // </h>

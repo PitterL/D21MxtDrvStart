@@ -105,10 +105,7 @@ client_controller_t g_client_controller;
  to get the tool.
  *************************************************************************************/
 #if CONFIG_MXT_CFG_DUMMY
-uint8_t file_device_info[] = {0,0,0,0,0,0,0};
-uint32_t file_block_info_crc = 0;
-uint32_t file_cfg_crc = 0;
-uint8_t file_cfg_data[] = {};
+#include "fw/raw_dummy.h"
 #else
 #include "fw/raw_ae.h"
 #endif
@@ -836,7 +833,10 @@ void client_intf_process(void)
 	}
 #endif
 
-	if (client_chg_active()) {
+#ifdef CONFIG_MXT_POLL_CHG
+	if (client_chg_active())
+#endif
+	{
 		mxt_interrupt();
 	}
 }
@@ -845,4 +845,9 @@ void client_intf_process(void)
 void client_reset_set(bool assert)
 {
 	board_set_gpio_level(GP_RST, GPIO_DIRECTION_OUT, assert? false: true);
+}
+
+bool client_ping(void)
+{
+	
 }

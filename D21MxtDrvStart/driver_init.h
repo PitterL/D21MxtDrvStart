@@ -25,9 +25,17 @@ extern "C" {
 #include <hal_usart_async.h>
 
 #include <hal_delay.h>
+#include <hal_pwm.h>
+#include <hpl_tc_base.h>
+
+#include <hal_wdt.h>
 
 extern struct i2c_m_sync_desc        I2C_0;
 extern struct usart_async_descriptor EDBG_COM;
+
+extern struct pwm_descriptor PWM_0;
+
+extern struct wdt_descriptor WDT_0;
 
 void I2C_0_CLOCK_init(void);
 void I2C_0_init(void *desc, void *hw);
@@ -39,6 +47,13 @@ void EDBG_COM_CLOCK_init(void);
 void EDBG_COM_init(void);
 
 void delay_driver_init(void);
+
+void PWM_0_PORT_init(void);
+void PWM_0_CLOCK_init(void);
+void PWM_0_init(void);
+
+void WDT_0_CLOCK_init(void);
+void WDT_0_init(void);
 
 /**
  * \brief Perform system initialization, initialize pins and clocks for

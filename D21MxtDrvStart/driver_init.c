@@ -14,11 +14,15 @@
 #include <hpl_pm_base.h>
 
 /*! The buffer size for USART */
-#define EDBG_COM_BUFFER_SIZE 16
+#define EDBG_COM_BUFFER_SIZE 256
 
 struct usart_async_descriptor EDBG_COM;
 
 static uint8_t EDBG_COM_buffer[EDBG_COM_BUFFER_SIZE];
+
+struct pwm_descriptor PWM_0;
+
+struct wdt_descriptor WDT_0;
 
 void I2C_0_PORT_init(void)
 {
@@ -106,6 +110,37 @@ void delay_driver_init(void)
 	delay_init(SysTick);
 }
 
+void PWM_0_PORT_init(void)
+{
+
+	gpio_set_pin_function(PWM, PINMUX_PA15E_TC3_WO1);
+}
+
+void PWM_0_CLOCK_init(void)
+{
+	_pm_enable_bus_clock(PM_BUS_APBC, TC3);
+	_gclk_enable_channel(TC3_GCLK_ID, CONF_GCLK_TC3_SRC);
+}
+
+void PWM_0_init(void)
+{
+	PWM_0_CLOCK_init();
+	PWM_0_PORT_init();
+	pwm_init(&PWM_0, TC3, _tc_get_pwm());
+}
+
+void WDT_0_CLOCK_init(void)
+{
+	_pm_enable_bus_clock(PM_BUS_APBA, WDT);
+	_gclk_enable_channel(WDT_GCLK_ID, CONF_GCLK_WDT_SRC);
+}
+
+void WDT_0_init(void)
+{
+	WDT_0_CLOCK_init();
+	wdt_init(&WDT_0, WDT);
+}
+
 void system_init(void)
 {
 	init_mcu();
@@ -158,4 +193,8 @@ void system_init(void)
 	EDBG_COM_init();
 
 	delay_driver_init();
+
+	PWM_0_init();
+
+	WDT_0_init();
 }
