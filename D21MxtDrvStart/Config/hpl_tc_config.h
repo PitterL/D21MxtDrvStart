@@ -34,7 +34,7 @@
 // <i> The unit of this value is us.
 // <id> tc_arch_wave_per_val
 #ifndef CONF_TC3_WAVE_PER_VAL
-#define CONF_TC3_WAVE_PER_VAL 0x206c
+#define CONF_TC3_WAVE_PER_VAL 8333/* 0x206c*/
 #endif
 
 // <o> Waveform Duty Value (0.1%) <0x00-0x03E8>

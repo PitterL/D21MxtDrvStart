@@ -75,7 +75,7 @@
 #define MXT_MAX_BLOCK_WRITE	255
 
 #define MAX_MESSAGE_FIFO_SIZE 11
-#define MAX_TABLE_COUNT_ONE_CYCLE 2
+#define MAX_TABLE_COUNT_ONE_CYCLE 20
 #define MAX_EACH_MSG_SIZE (MAX_MESSAGE_FIFO_SIZE + (sizeof(struct mxt_object) * MAX_TABLE_COUNT_ONE_CYCLE)) 
 
 /* Object types */

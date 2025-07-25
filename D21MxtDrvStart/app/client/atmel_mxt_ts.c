@@ -257,7 +257,7 @@ static void mxt_proc_t6_messages(struct mxt_data *data, u8 *msg)
 
 	if (crc.value != data->config_crc.value) {
 		data->config_crc.value = crc.value;
-		dev_dbg("T6 Config Checksum: %06X\n", crc);
+		dev_info("T6 Config Checksum: %06X\n", crc);
 	}
 
 	COMPLETE(data->crc_completion);
@@ -269,7 +269,7 @@ static void mxt_proc_t6_messages(struct mxt_data *data, u8 *msg)
 
 	/* Output debug if status has changed */
 	if (status != data->t6_status)
-		dev_dbg("T6 Status %02X%s%s%s%s%s%s%s\n",
+		dev_info("T6 Status %02X%s%s%s%s%s%s%s\n",
 			status,
 			status == 0 ? " OK" : "",
 			status & MXT_T6_STATUS_RESET ? " RESET" : "",
@@ -1483,7 +1483,7 @@ static ssint mxt_parse_object_table(struct mxt_data *data, struct mxt_object *ob
 		max_id = 0;
 	}
 
-	dev_info(
+	dev_dbg(
 		"T%u Start:%u Size:%u Instances:%u Report IDs:%u-%u\n",
 		object->type, object->start_address,
 		mxt_obj_size(object), num_instances,
@@ -2247,6 +2247,8 @@ void mxt_remove(void)
 {
 	struct mxt_data *data = &g_mxt_data;
 
+	dev_info("<MXT> MICROCHIP MaXTouch removed\r");
+	
 #ifdef CONFIG_MXT_IRQ
 	mxt_free_irq(data);
 #endif

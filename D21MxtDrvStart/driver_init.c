@@ -127,6 +127,8 @@ void PWM_0_init(void)
 	PWM_0_CLOCK_init();
 	PWM_0_PORT_init();
 	pwm_init(&PWM_0, TC3, _tc_get_pwm());
+	
+	pwm_enable(&PWM_0);
 }
 
 void WDT_0_CLOCK_init(void)

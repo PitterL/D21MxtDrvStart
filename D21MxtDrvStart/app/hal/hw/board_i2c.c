@@ -40,6 +40,7 @@ int8_t iic_board_init(void *dbc, void *hw, uint8_t baud, uint8_t addr)
     }
 
     ihc->hw = &I2C_0;
+    ihc->port = hw;
     ihc->addr = addr;
 
     I2C_0_init(&I2C_0, hw);
@@ -115,6 +116,7 @@ int8_t iic_board_trans(void *dbc, i2c_msg_t *msg, uint8_t count)
         } else if (I2C_ERR_BAD_ADDRESS == result) {
             return ERR_BAD_ADDRESS;
         } else if (I2C_ERR_BUS == result) {
+            iic_board_error(dbc);
             return ERR_IO;
         } else {
             return ERR_BAD_DATA;
@@ -127,6 +129,13 @@ void iic_board_error(void *dbc)
     i2c_host_t *ihc = (i2c_host_t *)dbc;
 
     DBG_INFO(ERROR_HW, "<IIC> IIC Error Called\r");
+
+    CLR_BIT(ihc->flag, FLAG_BUS_INIT);
+
+    I2C_0_deinit(ihc->hw);
+    I2C_0_init(ihc->hw, ihc->port);
+
+    SET_BIT(ihc->flag, FLAG_BUS_INIT);
 
     i2c_m_sync_disable(ihc->hw);
     CLR_BIT(ihc->flag, FLAG_BUS_EN);

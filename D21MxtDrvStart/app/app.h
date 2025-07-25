@@ -10,6 +10,10 @@
 #define APP_H_
 
 void app_init(void);
+void app_deinit(void);
+void app_start(void);
+void app_stop(void);
+void app_reset(void);
 void app_run(void);
 
 #endif /* APP_H_ */

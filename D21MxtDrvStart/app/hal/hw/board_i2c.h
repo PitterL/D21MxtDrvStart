@@ -16,6 +16,7 @@ typedef struct{
     uint8_t flag;
     uint8_t addr;
     void *hw;
+	void *port;
 } i2c_host_t;
 
 typedef struct /*_i2c_m_msg */ {

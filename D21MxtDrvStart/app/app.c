@@ -12,18 +12,41 @@
 
 #include "client/client_intf.h"
 
+void * g_bus_inf;
 void app_init(void)
 {
     u8 baud = 0;
     u8 addr = 0x4A;
-    void * bus;
-
+  
     DBG_INFO(DEBUG_INIT, "<App> Initialize\r");
     ioInit();
 
-    bus = bus_initialize(BUS_I2C, baud, addr);
+    g_bus_inf = bus_initialize(BUS_I2C, baud, addr);
+}
 
-    client_intf_init(bus, NULL);
+void app_deinit(void)
+{
+    DBG_INFO(DEBUG_INIT, "<App> Deinitialize\r");
+
+    bus_deinit();
+}
+
+void app_start(void)
+{
+    DBG_INFO(DEBUG_INIT, "<App> Start\r");
+    client_intf_init(g_bus_inf, NULL);
+}
+
+void app_stop(void)
+{
+    DBG_INFO(DEBUG_INIT, "<App> Stop\r");
+    client_intf_deinit();
+}
+
+void app_reset(void)
+{
+    DBG_INFO(DEBUG_INIT, "<App> Reset\r");
+    ioInit();
 }
 
 void app_run(void)

@@ -89,21 +89,29 @@ int main(void)
 
 	app_init();
 
+	app_start();
+
 	while (1) {
 #ifdef CONFIG_EDBG_UART_INPUT
-		if (data_arrived == 0) {
-			continue;
-		}
+		if (data_arrived) {
+			while (io_read(&EDBG_COM.io, &recv_char, 1) == 1) {
+				while (io_write(&EDBG_COM.io, &recv_char, 1) != 1) {
+				}
 
-		while (io_read(&EDBG_COM.io, &recv_char, 1) == 1) {
-			while (io_write(&EDBG_COM.io, &recv_char, 1) != 1) {
+				if (recv_char == 'd') {
+					app_stop();
+				} else if (recv_char == 'i') {
+					app_start();
+				} else if (recv_char == 'r') {
+					app_reset();
+				}
 			}
-		}
 
-		data_arrived = 0;
-#else
-		delay_us(10);
+			data_arrived = 0;
+		}
 #endif
 		app_run();
+
+		delay_ms(1);
 	}
 }

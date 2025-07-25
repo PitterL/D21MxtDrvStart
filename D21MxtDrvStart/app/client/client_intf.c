@@ -798,10 +798,11 @@ void client_intf_deinit(void)
 #ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER_KEYBOARD
 	mxt_register_button_callback(NULL);
 #endif
-	cc->bus = NULL;
-	cc->cb_send = NULL;
 
 	mxt_remove();
+	
+	cc->bus = NULL;
+	cc->cb_send = NULL;
 }
 
 bool client_chg_active(void)
