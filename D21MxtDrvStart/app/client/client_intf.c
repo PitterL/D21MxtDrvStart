@@ -107,7 +107,7 @@ client_controller_t g_client_controller;
 #if CONFIG_MXT_CFG_DUMMY
 #include "fw/raw_dummy.h"
 #else
-#include "fw/raw_ae.h"
+#include "fw/raw_ae_v1.2.1.h"
 #endif
 
 const uint8_t *get_file_device_info(void)
@@ -189,7 +189,7 @@ int8_t mxt_wait_for_chg_active(uint16_t timeout_ms)
 		msleep(1);   /* delay for 1ms */
 	}
 	
-	dev_err("Wait for chg active timed out.\n");
+	dev_err("Wait for chg active timed out %dms\n", timeout_ms);
 	
 	return -ETIMEDOUT;
 }

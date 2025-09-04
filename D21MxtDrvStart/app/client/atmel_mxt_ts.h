@@ -21,7 +21,7 @@
 #define CONFIG_OBJECT_T7
 #define CONFIG_OBJECT_T9           // used for old IC using T9 for touch screen reporting points
 #define CONFIG_OBJECT_T100
-#define CONFIG_OBJECT_SCREEN_STATUS	// T100 Screen Status
+// #define CONFIG_OBJECT_SCREEN_STATUS	// T100 Screen Status
 #ifdef USB_COMPOSITED_DEVICE_HID_DIGITIZER_KEYBOARD
 #define CONFIG_OBJECT_T15          // used for touch keys
 #endif
@@ -39,6 +39,7 @@
 #define CONFIG_MXT_BOOT  // used for quit bootloader after power up
 // #define CONFIG_MXT_CFG_UPGRADE      // used for upgrade config
 // #define CONFIG_MXT_BOOT_FW_UPGRADE	// used for firmwre upgrade support
+#define CONFIG_MXT_POR_POLLING	// used polling chg for POR waiting
 
 #if defined(CONFIG_OBJECT_T44) || defined(OBJECT_T144) 
 #define CONFIG_MXT_MSG_COUNT

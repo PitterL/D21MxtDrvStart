@@ -293,9 +293,9 @@
       <Value>_INTEGRAL_BITS_32</Value>
       <Value>CONFIG_DEBUG</Value>
       <Value>xCONFIG_MXT_IRQ</Value>
-      <Value>xCONFIG_MXT_BOOT_FW_UPGRADE</Value>
-      <Value>xCONFIG_MXT_CFG_UPGRADE</Value>
-      <Value>xCONFIG_MXT_POLL_CHG</Value>
+      <Value>CONFIG_MXT_BOOT_FW_UPGRADE</Value>
+      <Value>CONFIG_MXT_CFG_UPGRADE</Value>
+      <Value>CONFIG_MXT_POLL_CHG</Value>
       <Value>CONFIG_EDBG_UART_INPUT</Value>
     </ListValues>
   </armgcc.compiler.symbols.DefSymbols>

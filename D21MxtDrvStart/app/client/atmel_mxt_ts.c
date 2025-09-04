@@ -11,10 +11,10 @@
 * option) any later version.
 *
 */
-#define DRIVER_VERSION_NUMBER "0.14"
+#define DRIVER_VERSION_NUMBER "0.15"
 
-#include <hal/i2c.h>
 #include <string.h>
+#include <hal/i2c.h>
 #include "include/asm-generic/errno.h"         /* use the error type */
 #include "atmel_mxt_ts.h"
 #include <util/logging.h>
@@ -1093,19 +1093,33 @@ recheck:
 }
 #endif
 
-/*
- * mxt_update_cfg - download configuration to chip
- *
- * Atmel array Config File Format
- *
- * The rest of the file consists of one line per object instance:
- *   <TYPE> <INSTANCE> <SIZE> <CONTENTS>
- *
- *   <TYPE> - 1-byte object type as hex
- *   <INSTANCE> - 1-byte object instance number as hex
- *   <SIZE> - 1-byte object size as hex
- *   <CONTENTS> - array of <SIZE> 1-byte hex values
- */
+static ssint mxt_wait_por(struct mxt_data *data) 
+{
+	ssint count;
+
+	// Wait for POR completed, initialized reset time
+#ifdef CONFIG_MXT_POR_POLLING
+	// Wating for CHG to low
+	for (count = MXT_RESET_INVALID_CHG / MXT_RESET_CHG_CHECK_TIME; count > 0 ; count--) {
+		// Check the CHG pin if it's low level, that means RESET completed
+		if (0 == mxt_wait_for_chg_active(MXT_RESET_CHG_CHECK_TIME)) {
+			break;
+		}
+	}
+
+	dev_dbg("POR Reset waiting for CHG left (%d x %d ms)", count, MXT_RESET_CHG_CHECK_TIME);
+
+	if (!count) {
+		dev_err("POR waiting failed\n");
+		return -EPERM;
+	}
+#else
+	msleep(MXT_RESET_TIME);
+#endif
+
+	return 0;
+}
+
 #if defined(CONFIG_MXT_CFG_UPGRADE) || defined(CONFIG_MXT_BOOT_FW_UPGRADE) 
 static ssint mxt_t6_command(struct mxt_data *data, u16 cmd_offset, u8 value, bool wait)
 {
@@ -1193,7 +1207,6 @@ static ssint __hard_reset(struct mxt_data *data, u8 flag)
 
 static ssint __mxt_reset(struct mxt_data *data, u8 flag) 
 {
-	ssint count;
 	ssint ret = -EPERM;
 
 
@@ -1226,14 +1239,7 @@ static ssint __mxt_reset(struct mxt_data *data, u8 flag)
 		msleep(MXT_RESET_TIME);
 
 		// Wating for CHG to low
-		for (count = 0; count <= (MXT_RESET_INVALID_CHG - MXT_RESET_TIME) / MXT_RESET_CHG_CHECK_TIME; count++) {
-			// Check the CHG pin if it's low level, that means RESET completed
-			if (mxt_wait_for_chg_active(MXT_RESET_CHG_CHECK_TIME)) {
-				break;
-			}
-		}
-
-		dev_dbg("Hardware Reset waiting for %d + (%d x %d ms)", MXT_RESET_TIME, count, MXT_RESET_CHG_CHECK_TIME);
+		ret = mxt_wait_por(data);
 #endif
 	}
 
@@ -1263,6 +1269,19 @@ static void mxt_update_crc(struct mxt_data *data, u8 cmd, u8 value)
 	mxt_wait_for_completion(&data->crc_completion, MXT_CRC_TIMEOUT);
 }
 
+/*
+ * mxt_update_cfg - download configuration to chip
+ *
+ * Atmel array Config File Format
+ *
+ * The rest of the file consists of one line per object instance:
+ *   <TYPE> <INSTANCE> <SIZE> <CONTENTS>
+ *
+ *   <TYPE> - 1-byte object type as hex
+ *   <INSTANCE> - 1-byte object instance number as hex
+ *   <SIZE> - 1-byte object size as hex
+ *   <CONTENTS> - array of <SIZE> 1-byte hex values
+ */
 static ssint mxt_update_cfg(struct mxt_data *data)
 {
 	u16 i, addr = 0;
@@ -1913,7 +1932,7 @@ static ssint mxt_read_t9_resolution(struct mxt_data *data)
 		data->max_y = range.y;
 	}
 
-	dev_dbg("Touchscreen size X%uY%u\n", data->max_x, data->max_y);
+	dev_dbg("Touchscreen size X%u Y%u\n", data->max_x, data->max_y);
 
 	return 0;
 }
@@ -2046,7 +2065,7 @@ static ssint mxt_initialize_input_device(struct mxt_data *data, bool primary)
 	if (error) {
 		dev_warn("Failed to read input x/y config\n");
 	} else {
-		dev_info("T%d Touchscreen size X%uY%u\n", data->tch_obj_info.obj_id, data->max_x, data->max_y);
+		dev_info("T%d Touchscreen size X%u Y%u\n", data->tch_obj_info.obj_id, data->max_x, data->max_y);
 	}
 
 	return error;
@@ -2141,10 +2160,12 @@ ssint mxt_initialize(void/*client_controller_t*/ *client)
 	INIT_COMPLETION(data->crc_completion);
 
 #ifndef CONFIG_MXT_IRQ
+#if defined(CONFIG_MXT_CFG_UPGRADE) || defined(CONFIG_MXT_BOOT_FW_UPGRADE) 
 	// Use Polling callback for competion event
 	COMP_SET_POLL(data->chg_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
 	COMP_SET_POLL(data->reset_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
 	COMP_SET_POLL(data->crc_completion, (fn_compelete_poll_t)mxt_process_messages_auto, (complete_param_t)data);
+#endif
 #endif
 
 #ifdef CONFIG_MXT_HA_SEQNUM
@@ -2158,6 +2179,9 @@ ssint mxt_initialize(void/*client_controller_t*/ *client)
 	data->cfg_data = get_file_cfg_data();
 	data->cfg_length = get_file_cfg_length();
 #endif
+
+	// Wait for POR compeleted
+	mxt_wait_por(data);
 
 	while (1) {
 		error = mxt_read_info_block(data);
@@ -2428,9 +2452,11 @@ static ssint mxt_load_fw(struct mxt_data *data, const firmware_t *fw)
 	 * Wait for device to reset. Some bootloader versions do not assert
 	 * the CHG line after bootloading has finished, so ignore potential
 	 * errors.
+	 * 
 	 */
-	msleep(MXT_BOOTLOADER_WAIT);	/* Wait for chip to leave bootloader*/
-	
+	msleep(MXT_FW_FLASH_TIME);
+
+	/* Wait for chip to leave bootloader*/
 	ret = mxt_wait_for_chg_active(MXT_BOOTLOADER_WAIT);
 	if (ret) {
 		dev_err("Wait for Firmware update timeout\n");

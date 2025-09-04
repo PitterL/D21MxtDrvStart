@@ -191,12 +191,14 @@ void system_init(void)
 	gpio_set_pin_function(LED0, GPIO_PIN_FUNCTION_OFF);
 
 	// I2C_0_init();
-	
+
 	EDBG_COM_init();
 
 	delay_driver_init();
 
+#ifdef CONFIG_VSYNC
 	PWM_0_init();
+#endif
 
 	WDT_0_init();
 }
